@@ -1,0 +1,68 @@
+{
+  "mode": "local_http_with_mock_inference",
+  "external_inference_executed": false,
+  "checks": [
+    {
+      "check": "frontend_home_http_200",
+      "passed": true
+    },
+    {
+      "check": "register_real_local_http",
+      "passed": true
+    },
+    {
+      "check": "login_http_only_cookie",
+      "passed": true
+    },
+    {
+      "check": "new_account_zero_balance",
+      "passed": true
+    },
+    {
+      "check": "zero_balance_blocks_chat",
+      "passed": true
+    },
+    {
+      "check": "chat_simulated_over_real_http",
+      "passed": true
+    },
+    {
+      "check": "balance_debited_exactly_once",
+      "passed": true
+    },
+    {
+      "check": "idempotency_through_frontend",
+      "passed": true
+    },
+    {
+      "check": "request_history_through_frontend",
+      "passed": true
+    },
+    {
+      "check": "api_key_created",
+      "passed": true
+    },
+    {
+      "check": "api_key_revoked",
+      "passed": true
+    },
+    {
+      "check": "proxy_route_allowlist",
+      "passed": true
+    },
+    {
+      "check": "csrf_missing_origin_rejected",
+      "passed": true
+    },
+    {
+      "check": "logout",
+      "passed": true
+    },
+    {
+      "check": "logged_out_session_rejected",
+      "passed": true
+    }
+  ],
+  "passed": 15,
+  "timestamp_utc": "2026-10-14T01:37:28Z"
+}
