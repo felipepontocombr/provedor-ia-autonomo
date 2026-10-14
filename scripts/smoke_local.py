@@ -54,6 +54,26 @@ def main():
                     check('proxy_route_allowlist',c.get(prefix+'admin/credit').status_code==404)
                     with httpx.Client(base_url=origin,timeout=5,trust_env=False) as attacker:
                         check('csrf_missing_origin_rejected',attacker.post(prefix+'auth/login',json=body).status_code==403)
+                    check('customer_reseller_management_denied',c.get(prefix+'reseller/subaccounts').status_code==403)
+                    subprocess.run([sys.executable,'-m','app.manage','enable-reseller','--email',body['email'],'--markup-bps','2000'],cwd=backend,env=env,check=True,capture_output=True)
+                    check('reseller_role_from_server',c.get(prefix+'account/usage').json()['role']=='reseller')
+                    r=c.post(prefix+'reseller/subaccounts',json={'label':'HTTP subaccount','allowance_microbrl':60000,'token_allowance':100000})
+                    check('reseller_child_created_through_proxy',r.status_code==201)
+                    child=r.json();child_path=prefix+'reseller/subaccounts/'+child['id']
+                    with httpx.Client(base_url=f'http://127.0.0.1:{bport}',headers={'Authorization':'Bearer '+child['key']},trust_env=False,timeout=10) as child_client:
+                        r=child_client.post('/v1/chat/completions',json=chat,headers={'Idempotency-Key':'smoke-child-001'})
+                        check('child_chat_local_http',r.status_code==200 and r.json()['simulated'])
+                        check('shared_wallet_debited',c.get(prefix+'account/usage').json()['balance_microbrl']==80000)
+                        check('child_allowance_with_markup',child_client.get('/account/usage').json()['balance_microbrl']==48000)
+                        check('reseller_projected_margin',c.get(prefix+'reseller/report').json()['accounts'][0]['projected_margin_microbrl']==2000)
+                        check('child_suspension_through_proxy',c.patch(child_path,json={'suspended':True}).status_code==200)
+                        check('suspended_child_denied',child_client.get('/account/usage').status_code==403)
+                        check('child_reactivation',c.patch(child_path,json={'suspended':False}).status_code==200)
+                        rotated=c.post(child_path+'/keys',json={})
+                        check('child_key_rotation_through_proxy',rotated.status_code==201)
+                        check('old_child_key_denied',child_client.get('/account/usage').status_code==401)
+                        child_client.headers['Authorization']='Bearer '+rotated.json()['key']
+                        check('rotated_child_key_works',child_client.get('/account/usage').status_code==200)
                     check('logout',c.post(prefix+'auth/logout',json={}).status_code==204)
                     check('logged_out_session_rejected',c.get(prefix+'account/usage').status_code==401)
             finally:

@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-const allowed = new Set(['auth/register','auth/login','auth/logout','account/usage','account/keys','account/requests','v1/models','v1/chat/completions']);
+const allowed = new Set(['auth/register','auth/login','auth/logout','account/usage','account/keys','account/requests','v1/models','v1/chat/completions','reseller/subaccounts','reseller/report']);
 async function proxy(req: NextRequest, context: {params: Promise<{path: string[]}>}) {
   const path = (await context.params).path.join('/');
-  if (!allowed.has(path) && !/^account\/keys\/[a-f0-9-]{36}$/.test(path)) return NextResponse.json({detail:'Rota não autorizada'},{status:404});
+  if (!allowed.has(path) && !/^account\/keys\/[a-f0-9-]{36}$/.test(path) && !/^reseller\/subaccounts\/[a-f0-9-]{36}(\/keys)?$/.test(path)) return NextResponse.json({detail:'Rota não autorizada'},{status:404});
   const origin = req.headers.get('origin');
   const expectedOrigin = process.env.FRONTEND_ORIGIN || (process.env.NODE_ENV === 'production' ? null : 'http://127.0.0.1:3000');
   if (req.method !== 'GET' && (!expectedOrigin || origin !== expectedOrigin)) return NextResponse.json({detail:'Origem inválida'},{status:403});
@@ -34,4 +34,4 @@ async function proxy(req: NextRequest, context: {params: Promise<{path: string[]
     return NextResponse.json(data,{status:upstream.status,headers:{'Cache-Control':'no-store'}});
   } catch {return NextResponse.json({detail:'Backend indisponível ou solicitação com resultado incerto. Consulte o histórico antes de tentar novamente.'},{status:502});}
 }
-export {proxy as GET,proxy as POST,proxy as DELETE};
+export {proxy as GET,proxy as POST,proxy as DELETE,proxy as PATCH};

@@ -48,7 +48,7 @@ def test_postgres_sql_compiled_only():
     assert sql.startswith('BEGIN;')
     assert 'CREATE TABLE reconciliations' in sql
     assert 'FOREIGN KEY(request_id) REFERENCES inferences (id)' in sql
-    assert "'0002_reconciliation'" in sql
+    assert "'0003_resellers'" in sql
     assert 'COMMIT;' in sql
     assert 'DROP TABLE' not in sql
 
@@ -63,3 +63,20 @@ def test_readiness_rejects_old_schema_revision(tmp_path):
     with TestClient(app) as client:
         assert client.get('/health/live').status_code==200
         assert client.get('/health/ready').status_code==503
+
+def test_upgrade_v02_preserves_and_reconciles_legacy_reservation(tmp_path):
+    from alembic import command
+    from app.db import Inference
+    from app.reconciliation import reconcile
+    url=f'sqlite:///{tmp_path}/v02.db';engine,Session=database(url)
+    with engine.begin() as conn:
+        cfg=config();cfg.attributes['connection']=conn;command.upgrade(cfg,'0002_reconciliation')
+    with Session.begin() as db:
+        db.add(Tenant(id='legacy-wallet',balance=90000,token_balance=98000));db.flush()
+        r=Inference(tenant_id='legacy-wallet',idem='old-reservation',fingerprint='a'*64,status='uncertain',reserved=10000,tokens_reserved=2000,created=1)
+        db.add(r);db.flush();rid=r.id
+    upgrade(url)
+    reconcile(Session,rid,'refund','operator.local','d'*64)
+    with Session() as db:
+        t=db.get(Tenant,'legacy-wallet');assert t.balance==100000 and t.token_balance==100000
+    engine.dispose()

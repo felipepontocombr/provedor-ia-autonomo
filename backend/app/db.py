@@ -79,3 +79,24 @@ def database(url):
         def foreign_keys(connection, record):
             cursor=connection.cursor();cursor.execute('PRAGMA foreign_keys=ON');cursor.close()
     return engine, sessionmaker(engine, expire_on_commit=False)
+
+class Reseller(Base):
+    __tablename__ = 'resellers'
+    __table_args__ = (CheckConstraint('markup_bps >= 0 AND markup_bps <= 50000', name='ck_reseller_markup'),)
+    tenant_id: Mapped[str] = mapped_column(ForeignKey('tenants.id'), primary_key=True)
+    markup_bps: Mapped[int] = mapped_column(Integer, default=0)
+    enabled: Mapped[int] = mapped_column(Integer, default=1)
+
+class Subaccount(Base):
+    __tablename__ = 'subaccounts'
+    tenant_id: Mapped[str] = mapped_column(ForeignKey('tenants.id'), primary_key=True)
+    reseller_id: Mapped[str] = mapped_column(ForeignKey('resellers.tenant_id'), index=True)
+    label: Mapped[str] = mapped_column(String(80))
+    created: Mapped[int] = mapped_column(BigInteger)
+
+class RequestFunding(Base):
+    __tablename__ = 'request_funding'
+    __table_args__ = (CheckConstraint('wallet_reserved > 0', name='ck_funding_positive'),)
+    request_id: Mapped[str] = mapped_column(ForeignKey('inferences.id'), primary_key=True)
+    wallet_id: Mapped[str] = mapped_column(ForeignKey('tenants.id'), index=True)
+    wallet_reserved: Mapped[int] = mapped_column(BigInteger)

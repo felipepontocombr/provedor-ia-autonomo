@@ -1,4 +1,4 @@
-# Provedor IA Autônomo — 0.2.0
+# Provedor IA Autônomo — 0.3.0
 
 Projeto independente iniciado do zero. Gateway FastAPI e interface Next.js funcionais em desenvolvimento local. **Não está homologado para clientes pagantes nem publicado na internet.**
 
@@ -9,9 +9,11 @@ Projeto independente iniciado do zero. Gateway FastAPI e interface Next.js funci
 - Idempotência e concorrência: sem saldo negativo nos testes executados.
 - Isolamento de chaves/histórico por cliente, revogação e suspensão.
 - Interface em português com site, login, chat, consumo, chaves e histórico.
-- 34 testes backend; 15 checks HTTP integrados com inferência explicitamente simulada.
+- 50 testes backend; 28 checks HTTP integrados com inferência explicitamente simulada.
 
 - Migrações Alembic versionadas, adoção validada de schema legado e conciliação auditável de reservas.
+
+- Revendedores habilitados pelo operador, subcontas de API, carteira compartilhada, cotas e margem projetada.
 
 ## Rodar em desenvolvimento
 Pré-requisitos: Python 3.12 e Node.js 20.9+ com npm. Servidores limitados a localhost.
@@ -71,6 +73,8 @@ No frontend de produção, configure `FRONTEND_ORIGIN=https://seu-dominio` e `BA
 
 Para bancos da versão 0.1.0, a atualização exige backup e adoção explícita do schema. Consulte [migrações e conciliação](docs/reconciliation.md). Nenhuma alteração foi executada na sua pasta local do Windows.
 
+Consulte [revendedores e subcontas](docs/resellers.md) para ativação local e limites operacionais.
+
 ## Documentação e evidências
 - [Arquitetura e decisões](docs/architecture.md)
 - [Estado por fase e bloqueios](docs/roadmap.md)
@@ -82,4 +86,4 @@ Para bancos da versão 0.1.0, a atualização exige backup e adoção explícita
 - [TypeScript](docs/frontend-typecheck.txt)
 - [Auditoria npm](docs/npm-audit.json)
 
-GitHub: https://github.com/felipepontocombr/provedor-ia-autonomo — novo repositório privado criado pelo proprietário e acesso da integração verificado. Publicação inicial confirmada no commit remoto 1bbf310. Evolução 0.2.0 mantém esse histórico; nenhum outro repositório foi alterado.
+GitHub: https://github.com/felipepontocombr/provedor-ia-autonomo — novo repositório privado criado pelo proprietário e acesso da integração verificado. Publicação inicial confirmada no commit remoto 1bbf310. Evoluções 0.2.0/0.3.0 mantêm esse histórico; nenhum outro repositório foi alterado.

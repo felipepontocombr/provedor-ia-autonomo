@@ -7,10 +7,12 @@ from pydantic import BaseModel, Field, ConfigDict
 from sqlalchemy import select, update, func, text
 from sqlalchemy.exc import IntegrityError
 from .config import Settings
-from .db import Base, Tenant, User, Credential, Inference, Ledger, AuthWindow, database
+from .db import Base, Tenant, User, Credential, Inference, Ledger, AuthWindow, Subaccount, Reseller, RequestFunding, database
 from .security import passwords, digest, new_token, verify
 from .middleware import BodyLimit
 from .migrate import HEAD
+from . import budgets
+from .resellers import router as reseller_router
 from .providers import Provider, ProviderUnavailable, ProviderUncertain
 
 class AccountInput(BaseModel):
@@ -37,7 +39,7 @@ def create_app(settings=None, provider=None):
     async def lifespan(app):
         yield
         engine.dispose()
-    app = FastAPI(title='Provedor IA Autônomo', version='0.2.0', lifespan=lifespan)
+    app = FastAPI(title='Provedor IA Autônomo', version='0.3.0', lifespan=lifespan)
     app.add_middleware(BodyLimit)
     app.state.settings, app.state.engine, app.state.Session = s, engine, Session
     upstream = provider or Provider(s)
@@ -49,10 +51,15 @@ def create_app(settings=None, provider=None):
             if not c or (c.expires and c.expires < int(time.time())): raise HTTPException(401, 'Credencial inválida')
             tenant = db.get(Tenant, c.tenant_id)
             if not tenant or tenant.suspended: raise HTTPException(403, 'Conta suspensa')
+            child=db.get(Subaccount,c.tenant_id)
+            if child:
+                parent=db.get(Tenant,child.reseller_id);role=db.get(Reseller,child.reseller_id)
+                if not parent or parent.suspended or not role or not role.enabled: raise HTTPException(403,'Carteira ou revendedor suspenso')
             return c
     def session_auth(c=Depends(auth)):
         if c.kind != 'session': raise HTTPException(403, 'Login necessário')
         return c
+    app.include_router(reseller_router(Session,session_auth))
     @app.middleware('http')
     async def headers(request: Request, call_next):
         response = await call_next(request)
@@ -124,7 +131,9 @@ def create_app(settings=None, provider=None):
     def usage(c=Depends(auth)):
         with Session() as db:
             t = db.get(Tenant, c.tenant_id)
-            return {'tenant_id': t.id, 'balance_microbrl': t.balance, 'token_balance': t.token_balance, 'price_per_request_microbrl': s.request_price_microbrl, 'currency': 'BRL', 'simulated': s.provider_mode == 'mock'}
+            funding=budgets.plan(db,t.id,s.request_price_microbrl)
+            reseller=db.get(Reseller,t.id)
+            return {'tenant_id': t.id, 'balance_microbrl': t.balance, 'token_balance': t.token_balance, 'price_per_request_microbrl': funding.retail, 'currency': 'BRL', 'simulated': s.provider_mode == 'mock', 'role':'subaccount' if funding.wallet_id!=t.id else ('reseller' if reseller and reseller.enabled else 'customer'), 'balance_kind':'spending_allowance' if funding.wallet_id!=t.id else 'wallet'}
     @app.get('/account/requests')
     def history(c=Depends(auth)):
         with Session() as db:
@@ -148,19 +157,17 @@ def create_app(settings=None, provider=None):
                 if old.fingerprint != fingerprint: raise HTTPException(409, 'Idempotency-Key reutilizada com conteúdo diferente')
                 # Não guarda prompt/resposta. Uma repetição nunca reexecuta inferência.
                 raise HTTPException(409, {'request_id': old.id, 'status': old.status, 'message': 'Solicitação já registrada; não foi reenviada'})
-            db.execute(update(Tenant).where(Tenant.id == c.tenant_id, Tenant.window < window).values(window=window, count=0))
-            result = db.execute(update(Tenant).where(Tenant.id == c.tenant_id, Tenant.suspended == 0, Tenant.balance >= s.request_price_microbrl, Tenant.token_balance >= reserve_tokens, Tenant.count < s.requests_per_minute).values(balance=Tenant.balance-s.request_price_microbrl, token_balance=Tenant.token_balance-reserve_tokens, count=Tenant.count+1))
-            if not result.rowcount:
-                t = db.get(Tenant, c.tenant_id)
-                if t.suspended: raise HTTPException(403, 'Conta suspensa')
-                if t.count >= s.requests_per_minute: raise HTTPException(429, 'Limite de requisições')
-                raise HTTPException(402, 'Saldo ou cota de tokens insuficiente')
-            r = Inference(tenant_id=c.tenant_id, idem=idempotency_key, fingerprint=fingerprint, reserved=s.request_price_microbrl, tokens_reserved=reserve_tokens, created=now)
+            funding=budgets.plan(db,c.tenant_id,s.request_price_microbrl)
+            budgets.reserve(db,c.tenant_id,funding,reserve_tokens,window,s.requests_per_minute)
+            r = Inference(tenant_id=c.tenant_id, idem=idempotency_key, fingerprint=fingerprint, reserved=funding.retail, tokens_reserved=reserve_tokens, created=now)
             db.add(r)
-            db.add(Ledger(tenant_id=c.tenant_id, amount=-s.request_price_microbrl, reason='reservation', created=now))
+            db.add(Ledger(tenant_id=c.tenant_id, amount=-funding.retail, reason='reservation', created=now))
+            if funding.wallet_id!=c.tenant_id:
+                db.add(Ledger(tenant_id=funding.wallet_id,amount=-funding.wholesale,reason='subaccount_reservation',created=now))
             try: db.flush()
             except IntegrityError: raise HTTPException(409, 'Solicitação já registrada') from None
             request_id = r.id
+            db.add(RequestFunding(request_id=r.id,wallet_id=funding.wallet_id,wallet_reserved=funding.wholesale))
         started = time.monotonic()
         try:
             response = await upstream.complete(messages, body.max_tokens)
@@ -170,8 +177,10 @@ def create_app(settings=None, provider=None):
             with Session.begin() as db:
                 transitioned=db.execute(update(Inference).where(Inference.id == request_id, Inference.status == 'pending').values(status='rejected'))
                 if transitioned.rowcount != 1: raise HTTPException(409, 'Reserva já conciliada; consulte o histórico')
-                db.execute(update(Tenant).where(Tenant.id == c.tenant_id).values(balance=Tenant.balance+s.request_price_microbrl, token_balance=Tenant.token_balance+reserve_tokens))
-                db.add(Ledger(tenant_id=c.tenant_id, amount=s.request_price_microbrl, reason='rejected_refund', created=int(time.time())))
+                saved=db.get(Inference,request_id)
+                budgets.release(db,saved,0,True)
+                db.add(Ledger(tenant_id=c.tenant_id, amount=saved.reserved, reason='rejected_refund', created=int(time.time())))
+                if funding.wallet_id!=c.tenant_id:db.add(Ledger(tenant_id=funding.wallet_id,amount=funding.wholesale,reason='subaccount_rejected_refund',created=int(time.time())))
             raise HTTPException(503, 'Fornecedor rejeitou a solicitação; reserva liberada') from None
         except Exception:
             with Session.begin() as db:
@@ -181,7 +190,7 @@ def create_app(settings=None, provider=None):
         with Session.begin() as db:
             transitioned=db.execute(update(Inference).where(Inference.id == request_id, Inference.status == 'pending').values(status='completed', tokens_used=used, latency_ms=int((time.monotonic()-started)*1000)))
             if transitioned.rowcount != 1: raise HTTPException(409, 'Reserva já conciliada; consulte o histórico')
-            db.execute(update(Tenant).where(Tenant.id == c.tenant_id).values(token_balance=Tenant.token_balance+reserve_tokens-used))
+            budgets.release(db,db.get(Inference,request_id),used,False)
         return {'id': request_id, 'object': 'chat.completion', 'created': now, 'model': body.model,
             'choices': [{'index': 0, 'message': {'role': 'assistant', 'content': response['content']}, 'finish_reason': 'stop'}],
             'usage': {'prompt_tokens': response['prompt_tokens'], 'completion_tokens': response['completion_tokens'], 'total_tokens': used}, 'simulated': response['simulated']}

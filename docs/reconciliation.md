@@ -6,6 +6,7 @@ O servidor não altera o banco ao iniciar. `init-db` e os scripts de desenvolvim
 
 - `0001_initial`: esquema congelado da versão 0.1.0.
 - `0002_reconciliation`: tabela de auditoria com uma conciliação por solicitação e constraints financeiras.
+- `0003_resellers`: revendedores, subcontas e carteira financiadora por solicitação; ver docs/resellers.md.
 
 Upgrade explícito, no diretório backend e no ambiente correto:
 
@@ -49,7 +50,7 @@ python -m app.manage reconcile --request-id ID_DA_SOLICITACAO --decision charge 
 
 Não executar exemplos sem conferir os dados. O hash deve ser 64 caracteres hexadecimais minúsculos, calculado sobre a evidência real. Não inserir senhas, tokens, cookies, respostas privadas ou documentos do fornecedor nos argumentos ou no repositório. O código valida o formato, **não verifica a veracidade da evidência**.
 
-Refund devolve o preço fixo reservado e toda a cota reservada; charge mantém o preço fixo e devolve somente tokens não usados. Uso acima da reserva é recusado e requer investigação. Não há ajuste automático de preço ou conciliação com extrato externo implementada.
+Para subcontas, o vínculo de funding também libera saldo/tokens da carteira principal, usando valores originais. Refund devolve o preço fixo reservado e toda a cota reservada; charge mantém o preço fixo e devolve somente tokens não usados. Uso acima da reserva é recusado e requer investigação. Não há ajuste automático de preço ou conciliação com extrato externo implementada.
 
 A atualização do estado, saldo, cota, lançamento financeiro e registro de auditoria ocorre na mesma transação. Repetição exata não aplica novo efeito. Mudança de decisão, operador, hash ou uso após conciliação é recusada. Uma resposta tardia do gateway também não pode reaplicar saldo/cota nem sobrescrever o estado conciliado.
 

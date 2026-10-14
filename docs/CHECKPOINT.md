@@ -1,34 +1,31 @@
-# Checkpoint — Provedor IA Autônomo 0.2.0
+# Checkpoint — Provedor IA Autônomo 0.3.0
 
-## Estado comprovado
-Repositório privado felipepontocombr/provedor-ia-autonomo. Publicação inicial 1bbf310 verificada com 40 arquivos idênticos. Evolução 0.2.0 acrescenta migrações e conciliação financeira. Fase 0 técnica entregue. Fases 1/2/3 ainda parciais; nenhuma aprovação para clientes pagantes ou produção.
+## Estado
+Repositório privado felipepontocombr/provedor-ia-autonomo. Base publicada em 1bbf310, versão 0.2.0 publicada em 48acafd. Evolução 0.3.0 acrescenta revendedores/subcontas e painel correspondente. Código de desenvolvimento funcional; não homologado para clientes pagantes.
 
-## Nova implementação
-- Alembic: 0001_initial congelada e 0002_reconciliation aditiva.
-- init-db usa migrações; startup não altera banco; readiness verifica revisão.
-- Banco legado recusado por padrão; adoção explícita somente após schema conferido. Backup deve preceder a operação.
-- SQLite com chaves estrangeiras ativas.
-- CLI local para listar reservas antigas e conciliar refund/charge com identificador de operador e hash da evidência. Sem endpoint público administrativo.
-- Transição financeira e auditoria atômicas; repetição sem novo efeito; gateway protege liquidação contra resposta tardia após conciliação.
+## Implementação nova
+Reseller ativado somente por CLI local de operador. Gestão exige sessão de login principal com papel ativo, nunca chave API ou autoativação. Subcontas de API com saldo autorizado separado da carteira principal, um nível, até 1000 por revendedor. Painel Next.js: criar, listar cotas, suspender/reativar, trocar chave e relatório de margem projetada.
+Reserva financeira em duas contas na mesma transação. Limite agregado da carteira, vínculos de funding por solicitação e preço original preservado. Falhas e conciliação devolvem os valores corretos em ambas as contas. Conta principal suspensa ou reseller desabilitado bloqueia subcontas. Dados isolados, sem compartilhamento de chaves/histórico de terceiros. Margem projetada não significa pagamento ou lucro real.
+
+## Migrações
+0001_initial, 0002_reconciliation, 0003_resellers. Upgrade explícito, sem alterações no startup. Schema legado sem versão continua recusado por padrão; adoção só de 0.1.0 verificado e após backup. Atualização de 0.2.0 preserva reservas antigas sem funding, conciliadas como carteira própria. SQLite ativa FKs. SQL PostgreSQL compilado offline, não executado.
 
 ## Evidências
-34 testes backend PASS, docs/backend-tests.txt e docs/test-results.xml.
-15 checks HTTP frontend/backend PASS, docs/smoke-results.json, usando mock identificado e banco temporário inicializado por Alembic.
-SQL PostgreSQL compilado offline em docs/postgres-migrations.sql; NÃO executado nesse banco.
-Build Next.js/TypeScript e audit npm da fonte de frontend anterior permanecem registrados; interface não alterada.
-Nenhum fornecedor, pagamento, infraestrutura paga ou produção acionados. Nenhum arquivo do Windows do usuário foi alterado por esta execução.
+50 testes backend PASS; docs/backend-tests.txt/test-results.xml.
+28 checks HTTP locais PASS; docs/smoke-results.json.
+Next.js build e TypeScript PASS reexecutados com painel de revendedor.
+Auditoria npm sem vulnerabilidades conhecidas no relatório anterior; dependências frontend não alteradas nesta evolução.
+Inferência mock/interceptada; nenhum modelo real, pagamento, infraestrutura paga ou produção acionados. Nenhuma alteração feita na pasta extraída do Windows do usuário.
 
-## Bloqueios e riscos
-PostgreSQL real indisponível neste ambiente; tentativas anteriores de processo isolado bloqueadas na preparação de usuário/permissões. Não insistir em contornos de acesso. SQL compilado não substitui teste PostgreSQL.
-Inferência real exige modelo local adequado ou fornecedor autorizado com segredo seguro e teto de gasto homologado.
-Pagamentos exigem credenciais sandbox/processador; domínio ainda não informado. Não comprar serviços/tokens.
-Conciliação depende de evidência conferida pelo operador: validação de hash não prova veracidade. Actor informado não substitui identidade forte/MFA. RLS, RBAC administrativo, backups, preços/tokenizadores reais, revendedores e vídeos pendentes.
+## Bloqueios e limites
+PostgreSQL real indisponível neste ambiente; não contornar restrições de usuário/permissão. Sem RLS/homologação concorrente nesse banco. CLI de operador depende de acesso local ao banco, sem MFA web. Sem login individual de subconta, cobrança/assinaturas, white-label ou lucro verificado. Preços internos e cota estimada não substituem teto/custos upstream homologados.
+Sem credenciais seguras de inferência/pagamentos ou domínio exato/DNS informado. Não contratar nem comprar tokens.
 
 ## Próximas tarefas
-1. Adicionar RBAC e subcontas/revendedores com carteira compartilhada e testes cruzados, sem expor administração financeira pública.
-2. Homologar PostgreSQL, migrações e backup/restauração em ambiente descartável compatível quando disponível.
-3. Catálogo e preços por modelo, limites upstream homologados e conciliação com evidência real.
-4. Autenticação administrativa forte e integrações de pagamento em sandbox.
+1. Reforçar administração e recuperação/verificação de contas com mecanismos locais testáveis.
+2. Observabilidade, auditoria de dependências Python, backups/restauração e testes de navegador.
+3. Homologar PostgreSQL real e concorrência/migrações quando houver ambiente compatível.
+4. Integrar catálogo/preços/tokenizadores e processador autorizado em sandbox, sem transações reais.
 
-## Retomada exata
-“Continue pelo repositório privado felipepontocombr/provedor-ia-autonomo, leia HEAD, README.md, docs/CHECKPOINT.md e docs/roadmap.md. Preserve o histórico e não altere outros repositórios. Prossiga autonomamente com os itens locais pendentes e testes correspondentes. Não assuma que a pasta extraída no Windows foi sincronizada. Não declare PostgreSQL, inferência real, pagamentos ou produção aprovados sem executar suas validações. Não contrate serviços nem compre tokens.”
+## Retomada
+“Continue pelo HEAD do repositório privado felipepontocombr/provedor-ia-autonomo. Leia README.md, docs/CHECKPOINT.md, docs/roadmap.md e docs/resellers.md. Preserve histórico e isolamento dos clientes. Avance autonomamente nos itens locais testáveis. Não assuma sincronização da pasta do Windows. Só declare PostgreSQL, fornecedor real, pagamentos ou produção aprovados após executar suas validações. Não compre serviços ou tokens.”

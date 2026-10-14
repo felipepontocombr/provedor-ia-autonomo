@@ -1,7 +1,8 @@
 """Conciliação local de operador, com evidência externa e efeito financeiro único."""
 import re, time
 from sqlalchemy import select, update
-from .db import Inference, Tenant, Ledger, Reconciliation
+from .db import Inference, Tenant, Ledger, Reconciliation, RequestFunding
+from . import budgets
 
 class ReconciliationError(ValueError): pass
 class ReconciliationConflict(ReconciliationError): pass
@@ -31,7 +32,10 @@ def reconcile(Session, request_id, decision, actor, evidence_sha256, tokens_used
         result=db.execute(update(Inference).where(Inference.id==r.id,Inference.status==r.status).values(status=target,tokens_used=tokens_used))
         if result.rowcount != 1: raise ReconciliationConflict('Estado alterado por outro processo; consulte novamente')
         refund=r.reserved if decision=='refund' else 0
-        db.execute(update(Tenant).where(Tenant.id==r.tenant_id).values(balance=Tenant.balance+refund,token_balance=Tenant.token_balance+r.tokens_reserved-tokens_used))
+        budgets.release(db,r,tokens_used,decision=='refund')
+        funding=db.get(RequestFunding,r.id)
+        if refund and funding and funding.wallet_id!=r.tenant_id:
+            db.add(Ledger(tenant_id=funding.wallet_id,amount=funding.wallet_reserved,reason='reconcile_wallet:'+r.id,created=now))
         db.add(Ledger(tenant_id=r.tenant_id,amount=refund,reason='reconcile:'+r.id+':'+decision,created=now))
         db.add(Reconciliation(request_id=r.id,tenant_id=r.tenant_id,decision=decision,tokens_used=tokens_used,refunded=refund,actor=actor,evidence_sha256=evidence_sha256,created=now))
     return {'request_id':request_id,'status':target,'duplicate':False}

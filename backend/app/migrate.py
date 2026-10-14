@@ -9,7 +9,7 @@ from alembic.script import ScriptDirectory
 from sqlalchemy import inspect
 from .db import database
 
-HEAD = '0002_reconciliation'
+HEAD = '0003_resellers'
 
 def config():
     return Config(str(Path(__file__).resolve().parents[1] / 'alembic.ini'))

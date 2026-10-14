@@ -55,6 +55,58 @@
       "passed": true
     },
     {
+      "check": "customer_reseller_management_denied",
+      "passed": true
+    },
+    {
+      "check": "reseller_role_from_server",
+      "passed": true
+    },
+    {
+      "check": "reseller_child_created_through_proxy",
+      "passed": true
+    },
+    {
+      "check": "child_chat_local_http",
+      "passed": true
+    },
+    {
+      "check": "shared_wallet_debited",
+      "passed": true
+    },
+    {
+      "check": "child_allowance_with_markup",
+      "passed": true
+    },
+    {
+      "check": "reseller_projected_margin",
+      "passed": true
+    },
+    {
+      "check": "child_suspension_through_proxy",
+      "passed": true
+    },
+    {
+      "check": "suspended_child_denied",
+      "passed": true
+    },
+    {
+      "check": "child_reactivation",
+      "passed": true
+    },
+    {
+      "check": "child_key_rotation_through_proxy",
+      "passed": true
+    },
+    {
+      "check": "old_child_key_denied",
+      "passed": true
+    },
+    {
+      "check": "rotated_child_key_works",
+      "passed": true
+    },
+    {
       "check": "logout",
       "passed": true
     },
@@ -63,6 +115,6 @@
       "passed": true
     }
   ],
-  "passed": 15,
-  "timestamp_utc": "2026-10-14T02:12:27Z"
+  "passed": 28,
+  "timestamp_utc": "2026-10-14T02:24:11Z"
 }

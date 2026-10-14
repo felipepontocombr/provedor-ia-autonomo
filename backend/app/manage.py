@@ -2,7 +2,7 @@
 import argparse, time, json
 from sqlalchemy import select, update
 from .config import Settings
-from .db import Base, Tenant, User, Ledger, database
+from .db import Base, Tenant, User, Ledger, Reseller, Subaccount, database
 
 def main():
     parser = argparse.ArgumentParser()
@@ -17,6 +17,9 @@ def main():
     reconciliation.add_argument('--actor',required=True)
     reconciliation.add_argument('--evidence-sha256',required=True)
     reconciliation.add_argument('--tokens-used',type=int,default=0)
+    reseller=sub.add_parser('enable-reseller')
+    reseller.add_argument('--email',required=True)
+    reseller.add_argument('--markup-bps',type=int,default=0)
     credit = sub.add_parser('credit')
     credit.add_argument('--email', required=True)
     credit.add_argument('--microbrl', type=int, required=True)
@@ -38,6 +41,16 @@ def main():
             result=pending(Session) if args.command=='pending-reservations' else reconcile(Session,args.request_id,args.decision,args.actor,args.evidence_sha256,args.tokens_used)
         except ReconciliationError as error: parser.error(str(error))
         print(json.dumps(result,ensure_ascii=False)); return
+    if args.command == 'enable-reseller':
+        if not 0<=args.markup_bps<=50000:parser.error('Margem fora do limite')
+        with Session.begin() as db:
+            u=db.scalar(select(User).where(User.email==args.email.lower()))
+            if not u or db.get(Subaccount,u.tenant_id):parser.error('Conta principal não encontrada')
+            role=db.get(Reseller,u.tenant_id)
+            if role:role.markup_bps=args.markup_bps;role.enabled=1
+            else:db.add(Reseller(tenant_id=u.tenant_id,markup_bps=args.markup_bps,enabled=1))
+            db.add(Ledger(tenant_id=u.tenant_id,amount=0,reason='operator_enable_reseller:markup='+str(args.markup_bps),created=int(time.time())))
+        print('Permissão local de revendedor registrada. Não comprova direitos contratuais de revenda.'); return
     if args.command == 'init-db':
         if s.environment == 'production': parser.error('Produção exige migrações revisadas; init-db é somente desenvolvimento')
         from .migrate import upgrade
@@ -47,6 +60,7 @@ def main():
         with Session.begin() as db:
             u = db.scalar(select(User).where(User.email == args.email.lower()))
             if not u: parser.error('Conta inexistente')
+            if db.get(Subaccount,u.tenant_id):parser.error('Subconta usa limite autorizado; não recebe créditos independentes')
             db.execute(update(Tenant).where(Tenant.id == u.tenant_id).values(balance=Tenant.balance+args.microbrl, token_balance=Tenant.token_balance+args.tokens))
             db.add(Ledger(tenant_id=u.tenant_id, amount=args.microbrl, reason=args.reason[:128], created=int(time.time())))
         print('Crédito registrado. Não representa pagamento recebido.')

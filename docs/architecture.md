@@ -1,4 +1,4 @@
-# Arquitetura e decisões — 0.2.0
+# Arquitetura e decisões — 0.3.0
 
 ## Escopo inicial
 Projeto independente criado do zero. Nenhum repositório existente foi modificado.
@@ -37,3 +37,6 @@ Redis adiado: os limites atuais usam SQL. Vídeos ficam após homologação do g
 
 ## ADR 006 — Migrações e conciliação controladas
 Revisões congeladas, sem importar o modelo atual no código da revisão inicial. Banco não versionado é recusado, salvo adoção explícita de schema legado verificado. Novo schema acrescenta auditoria com UNIQUE(request_id), CHECKs e FKs. SQLite agora ativa foreign_keys=ON em cada conexão. A conciliação usa compare-and-set de estado na transação financeira; o gateway também exige estado pending antes de liquidar/rejeitar. Evidência é fornecida pelo operador; integração automática e identidade administrativa forte ainda pendentes.
+
+## ADR 007 — Revenda de um nível com carteira compartilhada
+Reseller habilitado somente pelo operador local; API de gestão exige sessão principal e papel atual ativo. Subconta de API com orçamento autorizado separado da carteira principal. Reserva atômica em ambas as contas e limite agregado da carteira. RequestFunding guarda carteira e preço base originais, preservando conciliação quando preços mudam. Relatórios mostram somente margem projetada, não lucro/recebimento verificado. Ver docs/resellers.md. Migração 0003 somente acrescenta tabelas.
