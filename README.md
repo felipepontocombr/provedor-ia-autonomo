@@ -1,4 +1,4 @@
-# Provedor IA Autônomo — 0.1.0
+# Provedor IA Autônomo — 0.2.0
 
 Projeto independente iniciado do zero. Gateway FastAPI e interface Next.js funcionais em desenvolvimento local. **Não está homologado para clientes pagantes nem publicado na internet.**
 
@@ -9,7 +9,9 @@ Projeto independente iniciado do zero. Gateway FastAPI e interface Next.js funci
 - Idempotência e concorrência: sem saldo negativo nos testes executados.
 - Isolamento de chaves/histórico por cliente, revogação e suspensão.
 - Interface em português com site, login, chat, consumo, chaves e histórico.
-- 17 testes backend; 15 checks HTTP integrados com inferência explicitamente simulada.
+- 34 testes backend; 15 checks HTTP integrados com inferência explicitamente simulada.
+
+- Migrações Alembic versionadas, adoção validada de schema legado e conciliação auditável de reservas.
 
 ## Rodar em desenvolvimento
 Pré-requisitos: Python 3.12 e Node.js 20.9+ com npm. Servidores limitados a localhost.
@@ -63,9 +65,11 @@ Configuração pelo ambiente do operador, nunca pela entrada do cliente:
 O adaptador aceita contrato `/chat/completions` e requer usage na resposta. Pode apontar para LiteLLM ou servidor local compatível. Nenhum desses serviços foi instalado/acionado como modelo real nesta entrega. Não configurar endpoint pago antes de autorização e teto de gasto upstream. Endpoints de fallback devem aceitar a mesma credencial/modelo e ter semântica de 429 validada.
 
 ## Condições antes de produção
-PostgreSQL real testado; migrações e backup/restauração; catálogo/preços/limites do fornecedor homologados; reconciliação de reservas; verificação e recuperação de e-mail; RBAC/MFA administrativo; pagamentos reais em sandbox e produção; limites de borda; auditoria; LGPD e contratos de revenda. `IA_ENVIRONMENT=production` rejeita SQLite e mock, mas isso **não significa aprovação comercial de produção**.
+PostgreSQL real testado; migrações homologadas nesse banco e backup/restauração; catálogo/preços/limites do fornecedor homologados; conciliação com evidência real do fornecedor; verificação e recuperação de e-mail; RBAC/MFA administrativo; pagamentos reais em sandbox e produção; limites de borda; auditoria; LGPD e contratos de revenda. `IA_ENVIRONMENT=production` rejeita SQLite e mock, mas isso **não significa aprovação comercial de produção**.
 
 No frontend de produção, configure `FRONTEND_ORIGIN=https://seu-dominio` e `BACKEND_URL` interno. Backend exige HTTPS upstream em produção; um modelo local futuro precisará de configuração própria de rede segura. Dockerfiles/compose estão preparados, mas não foram executados.
+
+Para bancos da versão 0.1.0, a atualização exige backup e adoção explícita do schema. Consulte [migrações e conciliação](docs/reconciliation.md). Nenhuma alteração foi executada na sua pasta local do Windows.
 
 ## Documentação e evidências
 - [Arquitetura e decisões](docs/architecture.md)
@@ -78,4 +82,4 @@ No frontend de produção, configure `FRONTEND_ORIGIN=https://seu-dominio` e `BA
 - [TypeScript](docs/frontend-typecheck.txt)
 - [Auditoria npm](docs/npm-audit.json)
 
-GitHub: https://github.com/felipepontocombr/provedor-ia-autonomo — novo repositório privado criado pelo proprietário e acesso da integração verificado. Publicação inicial via API a partir do commit local d18a39f; nenhum outro repositório foi alterado.
+GitHub: https://github.com/felipepontocombr/provedor-ia-autonomo — novo repositório privado criado pelo proprietário e acesso da integração verificado. Publicação inicial confirmada no commit remoto 1bbf310. Evolução 0.2.0 mantém esse histórico; nenhum outro repositório foi alterado.

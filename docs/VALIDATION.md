@@ -4,14 +4,14 @@
 
 | Verificação | Resultado | Evidência |
 |---|---|---|
-| Backend FastAPI em SQLite | 17 aprovados; 1 aviso de depreciação do TestClient | backend-tests.txt e test-results.xml |
+| Backend FastAPI em SQLite | 34 aprovados; 1 aviso de depreciação do TestClient | backend-tests.txt e test-results.xml |
 | Compilação Next.js | PASS | frontend-build.txt |
 | TypeScript | PASS | frontend-typecheck.txt |
 | Integração HTTP local frontend/backend | 15 checks aprovados | smoke-results.json |
 | npm audit de dependências de produção | 0 vulnerabilidades conhecidas retornadas | npm-audit.json |
 | PostgreSQL real | BLOQUEADO antes de executar a suíte | preparação do servidor falhou; não há JUnit PostgreSQL aprovado |
 | Inferência em modelo real | NÃO EXECUTADA | nenhuma chave/modelo fornecido |
-| GitHub remoto | REPOSITÓRIO PRIVADO ACESSÍVEL | proprietário criou o repositório; integração confirmou visibility=private e push=true; publicação inicial preparada |
+| GitHub remoto | REPOSITÓRIO PRIVADO ACESSÍVEL | proprietário criou o repositório; integração confirmou visibility=private e push=true; commit inicial publicado e conferido: 1bbf310 |
 | Pagamentos / domínio público | NÃO EXECUTADOS | integrações e credenciais pendentes |
 
 Os testes de contrato upstream usam httpx.MockTransport. O teste HTTP usa processos reais de Next.js/FastAPI, mas resposta de IA simulada. Não mede qualidade de modelo nem conectividade de fornecedor externo.
@@ -26,5 +26,10 @@ Autenticação e hashes; credenciais expiradas/revogadas; API key sem permissão
 4. Aviso de depreciação httpx/TestClient permanece. Não é falha de teste; revisar mudança para transporte recomendado antes de atualizar dependências novamente.
 
 ## Limites práticos
-Sem RLS/migrações de produção; sem conciliação automática de reservas incertas; sem isolamento provado em PostgreSQL; sem custos upstream homologados; sem teste de navegador/acessibilidade/carga; sem teste de containers. Saldo e preço atuais são controles locais de produto, não garantia contra cobrança inesperada de fornecedor. Sem painel administrativo web, pagamentos, subcontas/revendedores, GPU ou geração de vídeos.
+Migrações executadas somente em SQLite; sem RLS; conciliação manual de operador testada, sem busca automática de evidências; sem isolamento provado em PostgreSQL; sem custos upstream homologados; sem teste de navegador/acessibilidade/carga; sem teste de containers. Saldo e preço atuais são controles locais de produto, não garantia contra cobrança inesperada de fornecedor. Sem painel administrativo web, pagamentos, subcontas/revendedores, GPU ou geração de vídeos.
 Nenhuma ausência absoluta de defeitos é afirmada. Nenhum serviço público é declarado online. Os servidores temporários dos testes foram encerrados.
+
+## Evolução 0.2.0
+34 testes backend aprovados. As 15 verificações HTTP foram reexecutadas com inicialização Alembic. Foram testados: upgrade repetido sem efeitos adicionais, schema migrado igual ao ORM, adoção legada com preservação de saldos, recusa de tabelas desconhecidas e drift, prontidão recusando revisão antiga, SQL PostgreSQL gerado offline, FKs SQLite ativas, devolução/consumo idempotentes, concorrência de conciliação, rollback de saldo quando auditoria falha e três respostas tardias do fornecedor incapazes de sobrescrever conciliação.
+A compilação inicial da revisão 0001 encontrou mutação de coleção ao copiar constraints; corrigida para compilar DDL a partir de metadata congelado e retestada. Não há resultados PostgreSQL reais nesta etapa.
+Frontend funcional não foi alterado; evidências de build/typecheck anteriores continuam válidas para essa fonte.

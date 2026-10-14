@@ -8,6 +8,7 @@ from app.config import Settings
 from app.db import Base, Tenant, User, Credential, Inference
 from app.main import create_app
 from app.providers import Provider
+from app.migrate import upgrade
 
 @pytest.fixture
 def setup(tmp_path):
@@ -21,7 +22,7 @@ def setup(tmp_path):
         url = make_url(base).update_query_dict({'options': '-csearch_path=' + schema}).render_as_string(hide_password=False)
     s = Settings(database_url=url, provider_mode='mock', requests_per_minute=100)
     app = create_app(s)
-    Base.metadata.create_all(app.state.engine)
+    upgrade(s.database_url)
     with TestClient(app) as client: yield client, app, s
 
 def account(client, app, email='one@example.test', balance=100000, tokens=100000):
@@ -152,7 +153,7 @@ def test_production_fails_closed():
 
 def test_disabled_provider_no_charge(tmp_path):
     app=create_app(Settings(database_url=f'sqlite:///{tmp_path}/d.db'))
-    Base.metadata.create_all(app.state.engine)
+    upgrade(app.state.settings.database_url)
     c=TestClient(app); h,_,_=account(c,app)
     assert c.get('/health/ready').status_code == 503
     assert chat(c,h).status_code == 503

@@ -10,6 +10,7 @@ from .config import Settings
 from .db import Base, Tenant, User, Credential, Inference, Ledger, AuthWindow, database
 from .security import passwords, digest, new_token, verify
 from .middleware import BodyLimit
+from .migrate import HEAD
 from .providers import Provider, ProviderUnavailable, ProviderUncertain
 
 class AccountInput(BaseModel):
@@ -36,7 +37,7 @@ def create_app(settings=None, provider=None):
     async def lifespan(app):
         yield
         engine.dispose()
-    app = FastAPI(title='Provedor IA Autônomo', version='0.1.0', lifespan=lifespan)
+    app = FastAPI(title='Provedor IA Autônomo', version='0.2.0', lifespan=lifespan)
     app.add_middleware(BodyLimit)
     app.state.settings, app.state.engine, app.state.Session = s, engine, Session
     upstream = provider or Provider(s)
@@ -63,7 +64,10 @@ def create_app(settings=None, provider=None):
     @app.get('/health/ready')
     def ready():
         try:
-            with Session() as db: db.execute(select(Tenant.id).limit(1))
+            with Session() as db:
+                db.execute(select(Tenant.id).limit(1))
+                if db.scalar(text('SELECT version_num FROM alembic_version')) != HEAD:
+                    raise ValueError('Schema não atualizado')
         except Exception: raise HTTPException(503, 'Banco não inicializado ou indisponível') from None
         if s.provider_mode == 'disabled': raise HTTPException(503, 'Fornecedor não configurado')
         return {'database': 'ok', 'provider_configured': True, 'provider_connectivity_verified': False, 'simulated': s.provider_mode == 'mock'}
@@ -164,16 +168,20 @@ def create_app(settings=None, provider=None):
             if used > reserve_tokens: raise ProviderUncertain()
         except ProviderUnavailable:
             with Session.begin() as db:
+                transitioned=db.execute(update(Inference).where(Inference.id == request_id, Inference.status == 'pending').values(status='rejected'))
+                if transitioned.rowcount != 1: raise HTTPException(409, 'Reserva já conciliada; consulte o histórico')
                 db.execute(update(Tenant).where(Tenant.id == c.tenant_id).values(balance=Tenant.balance+s.request_price_microbrl, token_balance=Tenant.token_balance+reserve_tokens))
-                db.execute(update(Inference).where(Inference.id == request_id).values(status='rejected'))
                 db.add(Ledger(tenant_id=c.tenant_id, amount=s.request_price_microbrl, reason='rejected_refund', created=int(time.time())))
             raise HTTPException(503, 'Fornecedor rejeitou a solicitação; reserva liberada') from None
         except Exception:
-            with Session.begin() as db: db.execute(update(Inference).where(Inference.id == request_id).values(status='uncertain'))
+            with Session.begin() as db:
+                transitioned=db.execute(update(Inference).where(Inference.id == request_id, Inference.status == 'pending').values(status='uncertain'))
+                if transitioned.rowcount != 1: raise HTTPException(409, 'Reserva já conciliada; consulte o histórico')
             raise HTTPException(502, {'request_id': request_id, 'message': 'Resultado incerto; reserva mantida para conciliação, sem reenvio automático'}) from None
         with Session.begin() as db:
+            transitioned=db.execute(update(Inference).where(Inference.id == request_id, Inference.status == 'pending').values(status='completed', tokens_used=used, latency_ms=int((time.monotonic()-started)*1000)))
+            if transitioned.rowcount != 1: raise HTTPException(409, 'Reserva já conciliada; consulte o histórico')
             db.execute(update(Tenant).where(Tenant.id == c.tenant_id).values(token_balance=Tenant.token_balance+reserve_tokens-used))
-            db.execute(update(Inference).where(Inference.id == request_id).values(status='completed', tokens_used=used, latency_ms=int((time.monotonic()-started)*1000)))
         return {'id': request_id, 'object': 'chat.completion', 'created': now, 'model': body.model,
             'choices': [{'index': 0, 'message': {'role': 'assistant', 'content': response['content']}, 'finish_reason': 'stop'}],
             'usage': {'prompt_tokens': response['prompt_tokens'], 'completion_tokens': response['completion_tokens'], 'total_tokens': used}, 'simulated': response['simulated']}

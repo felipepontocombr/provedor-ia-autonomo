@@ -1,4 +1,4 @@
-# Arquitetura e decisões — 0.1.0
+# Arquitetura e decisões — 0.2.0
 
 ## Escopo inicial
 Projeto independente criado do zero. Nenhum repositório existente foi modificado.
@@ -12,13 +12,13 @@ A evolução recomendada é LiteLLM para catálogo, roteamento por custo/latênc
 
 ## ADR 002 — PostgreSQL de produção; SQLite em desenvolvimento
 SQLAlchemy com psycopg para PostgreSQL. Configuração de produção rejeita SQLite. SQLite foi efetivamente testado. Tentativas de PostgreSQL temporário falharam na preparação do processo sem privilégios: criação de usuário indisponível e chown com EINVAL. Nenhuma aprovação PostgreSQL é declarada. O script opcional permite retomar em Linux compatível; pgserver não é dependência de produção.
-Startup não cria tabelas. `app.manage init-db` só funciona em desenvolvimento. Migrações versionadas de produção e RLS ainda pendentes. O isolamento atual ocorre por filtros de tenant na aplicação, com testes de acesso cruzado.
+Startup não cria tabelas. `app.manage init-db` só funciona em desenvolvimento e usa migrações; upgrade explícito por `app.manage migrate`. Alembic com revisões 0001/0002, testadas em SQLite e compiladas offline para PostgreSQL. Execução PostgreSQL e RLS ainda pendentes. O isolamento atual ocorre por filtros de tenant na aplicação, com testes de acesso cruzado.
 
 ## ADR 003 — Preço fixo por requisição
 1 BRL = 1.000.000 microBRL. Valores inteiros, sem floats monetários.
 A conta nova começa com saldo e tokens zero. Um UPDATE condicional atômico reserva saldo e cota antes da chamada. A reserva e o registro idempotente estão na mesma transação. UNIQUE(tenant_id, idem) impede duplicatas, inclusive concorrentes.
 O preço é comercial fixo por chamada, não medição do custo real do fornecedor. Deve ser calibrado por modelo, margem e contrato antes de venda. A cota usa bytes UTF-8 + margem de envelope; não substitui tokenizador específico validado. Não há garantia de teto de gasto upstream sem limites e preços homologados no fornecedor.
-429 permite failover sequencial entre endpoints configurados do mesmo modelo. 4xx conhecidos rejeitados liberam reserva. Timeout, 5xx, resposta malformada ou uso acima da reserva mantêm saldo e tokens reservados, com estado uncertain. Nenhum retry automático nesses casos. Queda de processo pode deixar pending: requer conciliação com dados do fornecedor, nunca liberação cega.
+429 permite failover sequencial entre endpoints configurados do mesmo modelo. 4xx conhecidos rejeitados liberam reserva. Timeout, 5xx, resposta malformada ou uso acima da reserva mantêm saldo e tokens reservados, com estado uncertain. Nenhum retry automático nesses casos. Queda de processo pode deixar pending: a ferramenta local de conciliação exige decisão do operador, hash da evidência e atualização financeira única; não libera reservas por idade. Ver docs/reconciliation.md.
 
 ## ADR 004 — Autenticação e dados
 Argon2id para senhas. Tokens aleatórios de 256 bits, somente SHA-256 persistido. Sessão com expiração e revogação. Cookie HttpOnly/SameSite=Strict na interface; Secure em produção. FRONTEND_ORIGIN obrigatória para mutações de produção. Chaves API não podem criar outras chaves; login é necessário.
@@ -34,3 +34,6 @@ Redis adiado: os limites atuais usam SQL. Vídeos ficam após homologação do g
 - https://github.com/ollama/ollama/blob/main/docs/api/openai-compatibility.mdx
 - https://www.postgresql.org/docs/current/app-initdb.html
 - https://github.com/orm011/pgserver
+
+## ADR 006 — Migrações e conciliação controladas
+Revisões congeladas, sem importar o modelo atual no código da revisão inicial. Banco não versionado é recusado, salvo adoção explícita de schema legado verificado. Novo schema acrescenta auditoria com UNIQUE(request_id), CHECKs e FKs. SQLite agora ativa foreign_keys=ON em cada conexão. A conciliação usa compare-and-set de estado na transação financeira; o gateway também exige estado pending antes de liquidar/rejeitar. Evidência é fornecida pelo operador; integração automática e identidade administrativa forte ainda pendentes.

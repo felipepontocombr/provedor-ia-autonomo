@@ -1,24 +1,34 @@
-# Checkpoint — Provedor IA Autônomo 0.1.0
+# Checkpoint — Provedor IA Autônomo 0.2.0
 
-## Estado
-Primeira implementação independente concluída para desenvolvimento local. Fase 0 técnica com arquivos e documentação; repositório GitHub privado criado e acesso liberado; publicação inicial preparada. Fases 1/2/3 possuem entregas parciais verificadas. Demais fases não concluídas. Não apto a receber clientes pagantes.
+## Estado comprovado
+Repositório privado felipepontocombr/provedor-ia-autonomo. Publicação inicial 1bbf310 verificada com 40 arquivos idênticos. Evolução 0.2.0 acrescenta migrações e conciliação financeira. Fase 0 técnica entregue. Fases 1/2/3 ainda parciais; nenhuma aprovação para clientes pagantes ou produção.
 
-## Arquivos
-backend/app: config, modelos SQLAlchemy, autenticação, adaptador upstream, gateway, limite de corpo e CLI de operador.
-backend/tests: 17 testes. frontend/app: Next.js App Router, proxy com cookie HttpOnly e página comercial/painel.
-scripts: inicialização local, smoke HTTP e tentativa reproduzível de PostgreSQL temporário.
-infra: Dockerfile backend e compose PostgreSQL de desenvolvimento, não executados.
-docs: decisões, fases, resultados JUnit/HTTP/build/typecheck/audit e limitações.
+## Nova implementação
+- Alembic: 0001_initial congelada e 0002_reconciliation aditiva.
+- init-db usa migrações; startup não altera banco; readiness verifica revisão.
+- Banco legado recusado por padrão; adoção explícita somente após schema conferido. Backup deve preceder a operação.
+- SQLite com chaves estrangeiras ativas.
+- CLI local para listar reservas antigas e conciliar refund/charge com identificador de operador e hash da evidência. Sem endpoint público administrativo.
+- Transição financeira e auditoria atômicas; repetição sem novo efeito; gateway protege liquidação contra resposta tardia após conciliação.
 
 ## Evidências
-17 testes backend PASS; 15 checks HTTP PASS; Next.js build e TypeScript PASS; auditoria npm produção sem vulnerabilidades conhecidas retornadas.
-Banco utilizado nos testes: SQLite temporário. Inferência: mock explícito. Tentativas de PostgreSQL: bloqueadas na preparação do processo. Nenhum pagamento, fornecedor pago, infraestrutura paga ou produção acionados.
+34 testes backend PASS, docs/backend-tests.txt e docs/test-results.xml.
+15 checks HTTP frontend/backend PASS, docs/smoke-results.json, usando mock identificado e banco temporário inicializado por Alembic.
+SQL PostgreSQL compilado offline em docs/postgres-migrations.sql; NÃO executado nesse banco.
+Build Next.js/TypeScript e audit npm da fonte de frontend anterior permanecem registrados; interface não alterada.
+Nenhum fornecedor, pagamento, infraestrutura paga ou produção acionados. Nenhum arquivo do Windows do usuário foi alterado por esta execução.
 
-## GitHub
-Conta verificada: felipepontocombr. Repositório novo: https://github.com/felipepontocombr/provedor-ia-autonomo, privado, com acesso push confirmado. O proprietário resolveu a criação e concedeu acesso. Publicação inicial via API preserva o commit inicial do README (7692ff92593b27453a33729bb76b5f9c7347cff1) como pai. Fonte original local: d18a39f. Verificar branch e hashes dos arquivos após publicação. Não alterar outros repositórios.
+## Bloqueios e riscos
+PostgreSQL real indisponível neste ambiente; tentativas anteriores de processo isolado bloqueadas na preparação de usuário/permissões. Não insistir em contornos de acesso. SQL compilado não substitui teste PostgreSQL.
+Inferência real exige modelo local adequado ou fornecedor autorizado com segredo seguro e teto de gasto homologado.
+Pagamentos exigem credenciais sandbox/processador; domínio ainda não informado. Não comprar serviços/tokens.
+Conciliação depende de evidência conferida pelo operador: validação de hash não prova veracidade. Actor informado não substitui identidade forte/MFA. RLS, RBAC administrativo, backups, preços/tokenizadores reais, revendedores e vídeos pendentes.
+
+## Próximas tarefas
+1. Adicionar RBAC e subcontas/revendedores com carteira compartilhada e testes cruzados, sem expor administração financeira pública.
+2. Homologar PostgreSQL, migrações e backup/restauração em ambiente descartável compatível quando disponível.
+3. Catálogo e preços por modelo, limites upstream homologados e conciliação com evidência real.
+4. Autenticação administrativa forte e integrações de pagamento em sandbox.
 
 ## Retomada exata
-“Retome o projeto do arquivo provedor-ia-autonomo-v0.1.0.zip. Leia README.md, docs/CHECKPOINT.md, docs/VALIDATION.md e docs/roadmap.md. Preserve a independência do projeto e não altere repositórios existentes. Verifique primeiro o HEAD do novo repositório privado felipepontocombr/provedor-ia-autonomo e preserve o histórico remoto. Valide PostgreSQL em ambiente descartável compatível, depois implemente migrações e conciliação de reservas. Não declare inferência real, pagamentos nem produção aprovados sem executar os respectivos testes. Não contrate serviços nem compre tokens.”
-
-## Dados externos futuros
-Fornecedor autorizado e segredos em mecanismo seguro; conta/processador de pagamento com sandbox; domínio exato e acesso DNS; direitos de revenda; capacidade de computação. Não pedir nem colocar segredos em arquivos versionados.
+“Continue pelo repositório privado felipepontocombr/provedor-ia-autonomo, leia HEAD, README.md, docs/CHECKPOINT.md e docs/roadmap.md. Preserve o histórico e não altere outros repositórios. Prossiga autonomamente com os itens locais pendentes e testes correspondentes. Não assuma que a pasta extraída no Windows foi sincronizada. Não declare PostgreSQL, inferência real, pagamentos ou produção aprovados sem executar suas validações. Não contrate serviços nem compre tokens.”
